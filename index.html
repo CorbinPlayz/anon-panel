@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ANON PANEL — Roblox control panel for Solara</title>
+<meta name="description" content="Config-driven Roblox control panel for Solara. One script, one config file, one hotkey." />
+<style>
+	:root {
+		--bg: #08090d;
+		--card: #0f1118;
+		--card2: #141824;
+		--line: #232838;
+		--text: #eef2fa;
+		--dim: #8b93a7;
+		--accent: #68eeb0;
+		--accent2: #729eff;
+		--mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+	}
+	* { box-sizing: border-box; }
+	html { scroll-behavior: smooth; }
+	body {
+		margin: 0;
+		background: var(--bg);
+		color: var(--text);
+		font-family: var(--mono);
+		font-size: 15px;
+		line-height: 1.65;
+		-webkit-font-smoothing: antialiased;
+	}
+	body::before {
+		content: "";
+		position: fixed;
+		inset: 0;
+		pointer-events: none;
+		background:
+			radial-gradient(900px 500px at 80% -10%, rgba(114,158,255,.14), transparent 70%),
+			radial-gradient(700px 420px at 10% 0%, rgba(104,238,176,.10), transparent 70%);
+		z-index: 0;
+	}
+	.wrap { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 0 24px 96px; }
+
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		padding: 22px 0 18px;
+		border-bottom: 1px solid var(--line);
+	}
+	.brand { display: flex; align-items: center; gap: 12px; letter-spacing: .18em; font-weight: 700; font-size: 13px; }
+	.mark {
+		width: 26px; height: 26px; border-radius: 7px;
+		background: linear-gradient(135deg, var(--accent), var(--accent2));
+		box-shadow: 0 0 22px rgba(104,238,176,.35);
+	}
+	.tag { color: var(--dim); font-size: 12px; letter-spacing: .08em; }
+	.tag b { color: var(--accent); font-weight: 600; }
+
+	.hero { padding: 78px 0 40px; }
+	.kicker { color: var(--accent); font-size: 12px; letter-spacing: .22em; margin-bottom: 14px; }
+	h1 {
+		font-size: clamp(38px, 8vw, 64px);
+		line-height: 1.02;
+		margin: 0 0 18px;
+		letter-spacing: -.02em;
+		font-weight: 750;
+	}
+	h1 span {
+		background: linear-gradient(100deg, var(--accent), var(--accent2));
+		-webkit-background-clip: text;
+		background-clip: text;
+		color: transparent;
+	}
+	.lede { color: var(--dim); max-width: 560px; margin: 0 0 30px; font-size: 15px; }
+
+	.copy {
+		display: flex;
+		align-items: stretch;
+		gap: 0;
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		overflow: hidden;
+	}
+	.copy code {
+		flex: 1;
+		padding: 18px 18px;
+		font-size: 12.5px;
+		line-height: 1.7;
+		color: #cfe9dd;
+		overflow-x: auto;
+		white-space: pre;
+		display: block;
+	}
+	.copy button {
+		flex: 0 0 auto;
+		border: 0;
+		border-left: 1px solid var(--line);
+		background: var(--card2);
+		color: var(--text);
+		font-family: var(--mono);
+		font-size: 12px;
+		letter-spacing: .12em;
+		padding: 0 22px;
+		cursor: pointer;
+		transition: background .15s, color .15s;
+	}
+	.copy button:hover { background: #1b2030; color: var(--accent); }
+	.copy button.ok { color: var(--accent); }
+	.hint { color: var(--dim); font-size: 12px; margin: 10px 2px 0; }
+
+	section { margin-top: 60px; }
+	h2 {
+		font-size: 12px;
+		letter-spacing: .22em;
+		color: var(--dim);
+		text-transform: uppercase;
+		margin: 0 0 18px;
+		font-weight: 600;
+	}
+	h2::before { content: "// "; color: var(--accent); }
+
+	.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+	.step {
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		padding: 18px;
+	}
+	.step .n {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px; height: 24px;
+		border-radius: 6px;
+		background: rgba(104,238,176,.12);
+		color: var(--accent);
+		font-size: 12px;
+		font-weight: 700;
+		margin-bottom: 12px;
+	}
+	.step p { margin: 0; color: var(--dim); font-size: 13px; }
+	.step p b { color: var(--text); font-weight: 600; }
+
+	table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+	th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+	th { color: var(--dim); font-weight: 600; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; }
+	td:first-child { white-space: nowrap; }
+	kbd {
+		display: inline-block;
+		background: var(--card2);
+		border: 1px solid var(--line);
+		border-bottom-width: 2px;
+		border-radius: 6px;
+		padding: 1px 7px;
+		font-size: 12px;
+		color: var(--text);
+		font-family: var(--mono);
+	}
+	td .note { color: var(--dim); }
+
+	.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+	.panel {
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		padding: 20px;
+	}
+	.panel h3 {
+		margin: 0 0 12px;
+		font-size: 12px;
+		letter-spacing: .16em;
+		color: var(--accent);
+		font-weight: 600;
+	}
+	.panel ul { margin: 0; padding-left: 18px; color: var(--dim); font-size: 13.5px; }
+	.panel li { margin: 4px 0; }
+	.panel li b { color: var(--text); font-weight: 600; }
+
+	pre {
+		margin: 0;
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		padding: 18px;
+		overflow-x: auto;
+		font-size: 12.5px;
+		line-height: 1.7;
+		color: #cfe9dd;
+	}
+	.cm { color: #5d6a80; }
+	.kw { color: #729eff; }
+	.st { color: #68eeb0; }
+	.num { color: #e6c07b; }
+
+	footer {
+		margin-top: 80px;
+		padding-top: 22px;
+		border-top: 1px solid var(--line);
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+		color: var(--dim);
+		font-size: 12px;
+		flex-wrap: wrap;
+	}
+	footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); }
+	footer a:hover { color: var(--accent); border-color: var(--accent); }
+
+	@media (max-width: 760px) {
+		.steps { grid-template-columns: 1fr; }
+		.grid2 { grid-template-columns: 1fr; }
+		.hero { padding-top: 52px; }
+		.copy { flex-direction: column; }
+		.copy button { border-left: 0; border-top: 1px solid var(--line); padding: 12px; }
+	}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+	<header>
+		<div class="brand"><div class="mark"></div>ANON PANEL</div>
+		<div class="tag">build <b>b37</b> · solara</div>
+	</header>
+
+	<div class="hero">
+		<div class="kicker">ROBLOX CONTROL PANEL</div>
+		<h1>One script.<br /><span>One hotkey.</span></h1>
+		<p class="lede">
+			Config-driven panel: fly, speed, ESP, teleports, per-game sections.
+			Paste one line into Solara and press <kbd>F6</kbd>.
+		</p>
+
+		<div class="copy">
+			<code id="cmd">loadstring(game:HttpGet("https://raw.githubusercontent.com/CorbinPlayz/anon-panel/main/install.lua"))()</code>
+			<button id="copyBtn" type="button">COPY</button>
+		</div>
+		<p class="hint">Run it while a game is loaded. The installer pulls the latest panel and config into the executor workspace.</p>
+	</div>
+
+	<section>
+		<h2>install</h2>
+		<div class="steps">
+			<div class="step">
+				<div class="n">1</div>
+				<p><b>Open the game.</b> Join any Roblox place, then open the Solara console.</p>
+			</div>
+			<div class="step">
+				<div class="n">2</div>
+				<p><b>Paste the line.</b> Press copy above and run it. Files land in the executor workspace.</p>
+			</div>
+			<div class="step">
+				<div class="n">3</div>
+				<p><b>Press F6.</b> Panel opens. Drop the same line in <b>autoexec</b> to load on every join.</p>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>hotkeys</h2>
+		<table>
+			<thead>
+				<tr><th>Key</th><th>Action</th></tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td><kbd>F6</kbd></td>
+					<td>Open or close the panel. <span class="note">Rebind with <code>keys = { "F6" }</code>.</span></td>
+				</tr>
+				<tr>
+					<td><kbd>F5</kbd></td>
+					<td>Toggle fly. Works with the panel closed, cursor locked, or while dead. <span class="note">Rebind with <code>fly_key</code>.</span></td>
+				</tr>
+				<tr>
+					<td><kbd>Insert</kbd></td>
+					<td>Hand the mouse back to Windows. <span class="note">Only in games that set <code>cursor = true</code>. Off everywhere by default.</span></td>
+				</tr>
+			</tbody>
+		</table>
+	</section>
+
+	<section>
+		<h2>inside</h2>
+		<div class="grid2">
+			<div class="panel">
+				<h3>UNIVERSAL TAB</h3>
+				<ul>
+					<li><b>Movement</b> — fly, speed, jump, noclip, god, health hold, AFK</li>
+					<li><b>Vision</b> — player ESP, fullbright</li>
+					<li><b>Players</b> — live roster, teleport to nearest</li>
+					<li><b>System</b> — dump scripts, stop all, reload config, unload</li>
+				</ul>
+			</div>
+			<div class="panel">
+				<h3>PLAYER ESP</h3>
+				<ul>
+					<li>Real avatar skeleton, joints tracked per frame</li>
+					<li>Name tag and head ring</li>
+					<li>Team attribute colors — allies blue, enemies red</li>
+					<li><b>ALLY</b> / <b>ENEMY</b> tags, health percent, distance</li>
+				</ul>
+			</div>
+			<div class="panel">
+				<h3>PER-GAME SECTIONS</h3>
+				<ul>
+					<li>A <code>games["place_id"]</code> block adds rows for that place only</li>
+					<li>Unlisted places get the universal tab, titled with the real game name</li>
+					<li>Shipped: SHELDON, REALISTIC HOOD, UGC, SNIPE FOR ANIMALS, SHOOT POOP</li>
+				</ul>
+			</div>
+			<div class="panel">
+				<h3>BEHAVIOR</h3>
+				<ul>
+					<li>Panel stays closed on join, remembers open state between games</li>
+					<li>Fly survives death and respawn</li>
+					<li>Config hot-reload, no reinject</li>
+					<li>Never touches the mouse unless the game asks for it</li>
+				</ul>
+			</div>
+		</div>
+	</section>
+
+	<section>
+		<h2>config</h2>
+		<pre><span class="cm">-- panel_config.lua, in the executor workspace</span>
+<span class="kw">return</span> {
+	keys = { <span class="st">"F6"</span> },
+	fly_key = <span class="st">"F5"</span>,
+	default = GENERIC,             <span class="cm">-- fallback for unlisted places</span>
+	games = {
+		[<span class="st">"134689611039242"</span>] = {
+			title = <span class="st">"SHOOT POOP"</span>,
+			cursor = <span class="kw">true</span>,         <span class="cm">-- this game only: Insert frees the mouse</span>
+			rows = {
+				{ group = <span class="st">"MOVEMENT"</span>, items = { <span class="st">"fly"</span>, <span class="st">"speed"</span>, <span class="st">"noclip"</span>, <span class="st">"god"</span> } },
+				{ group = <span class="st">"ESP"</span>, items = { <span class="st">"esp_mobs"</span>, <span class="st">"esp_players"</span>, <span class="st">"esp_clear"</span> } },
+				{ group = <span class="st">"SYSTEM"</span>, items = { <span class="st">"stop_all"</span>, <span class="st">"reload"</span>, <span class="st">"unload"</span> } },
+			},
+		},
+	},
+}</pre>
+		<p class="hint">Edit the file, then click SYSTEM → Reload config. No reinject, no rejoin.</p>
+	</section>
+
+	<section>
+		<h2>files</h2>
+		<table>
+			<thead><tr><th>File</th><th>Role</th></tr></thead>
+			<tbody>
+				<tr><td>install.lua</td><td>Downloader and loader. The one line above.</td></tr>
+				<tr><td>panel.lua</td><td>The panel itself.</td></tr>
+				<tr><td>panel_config.lua</td><td>Layout, keybinds, per-game sections.</td></tr>
+				<tr><td>car_tp.lua</td><td>Whole-vehicle teleport module used by the SHELDON section.</td></tr>
+			</tbody>
+		</table>
+	</section>
+
+	<footer>
+		<span>ANON PANEL · b37</span>
+		<span><a href="https://github.com/CorbinPlayz/anon-panel">source</a> · <a href="https://github.com/CorbinPlayz/anon-panel/blob/main/README.md">readme</a></span>
+	</footer>
+
+</div>
+
+<script>
+	(function () {
+		var btn = document.getElementById("copyBtn");
+		var cmd = document.getElementById("cmd");
+		if (!btn || !cmd) return;
+		btn.addEventListener("click", function () {
+			var text = cmd.textContent.trim();
+			function done() {
+				btn.textContent = "COPIED";
+				btn.classList.add("ok");
+				setTimeout(function () {
+					btn.textContent = "COPY";
+					btn.classList.remove("ok");
+				}, 1600);
+			}
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(done, fallback);
+			} else {
+				fallback();
+			}
+			function fallback() {
+				var range = document.createRange();
+				range.selectNodeContents(cmd);
+				var sel = window.getSelection();
+				sel.removeAllRanges();
+				sel.addRange(range);
+				try { document.execCommand("copy"); done(); } catch (e) {}
+				sel.removeAllRanges();
+			}
+		});
+	})();
+</script>
+</body>
+</html>
