@@ -92,6 +92,11 @@ local S = {
 	esp_items = false,
 	esp_entities = false,
 	invis = false,
+	dh_hitbox = false,
+	dh_hit_size = 6,
+	dh_iframe = false,
+	dh_anti = false,
+	dh_autoshoot = false,
 	esp_animals = false,
 	aim = false,
 	aim_fire = false,
@@ -330,6 +335,124 @@ local function invis_set(on)
 	end
 end
 
+-- =========================================================================
+-- da hood
+-- =========================================================================
+-- measured in this game before building any of it:
+--   walkspeed 16 -> set 100 -> reads 16 one frame later. jumppower 50 -> set
+--   120 -> reads 50. movement is validated server side, so speed and fly are
+--   not options here and are not offered.
+--   teleport holds: an 1100 stud hop stayed where it landed.
+--   hitbox resize holds, and gun hits resolve on the client. a fatter target
+--   part is a bigger thing to hit. that is the lever that matters.
+--   the character carries an IFrame BoolValue; setting it sticks locally.
+-- one table, because the main chunk sits on luau's 200 register ceiling.
+-- kept as a global so the declaration itself costs no register, and every
+-- helper below lives inside the do block where its locals are freed again.
+ANON_DH = ANON_DH or {}
+ANON_DH.orig = setmetatable({}, { __mode = "k" })
+
+do
+	local DH = ANON_DH
+	local parts = {
+		Head = true,
+		Torso = true,
+		UpperTorso = true,
+		LowerTorso = true,
+		HumanoidRootPart = true,
+	}
+
+	local function touch(p, on)
+		local o = DH.orig[p]
+		local n = S.dh_hit_size or 6
+		if on then
+			if not o then
+				DH.orig[p] = { size = p.Size, ltm = p.LocalTransparencyModifier }
+			end
+			local want = Vector3.new(n, n, n)
+			if p.Size ~= want then
+				p.Size = want
+			end
+			if p.LocalTransparencyModifier ~= 1 then
+				p.LocalTransparencyModifier = 1
+			end
+		elseif o then
+			p.Size = o.size
+			p.LocalTransparencyModifier = o.ltm
+			DH.orig[p] = nil
+		end
+	end
+
+	function ANON_DH.hit_sweep()
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= lp then
+				local c = plr.Character
+				local h = c and c:FindFirstChildOfClass("Humanoid")
+				if c and h and h.Health > 0 then
+					for _, p in ipairs(c:GetDescendants()) do
+						if p:IsA("BasePart") and parts[p.Name] then
+							touch(p, true)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	function ANON_DH.hit_clear()
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local c = plr.Character
+			if c then
+				for _, p in ipairs(c:GetDescendants()) do
+					if p:IsA("BasePart") and DH.orig[p] then
+						touch(p, false)
+					end
+				end
+			end
+		end
+		DH.orig = setmetatable({}, { __mode = "k" })
+	end
+
+	function ANON_DH.iframe_hold()
+		local c = lp.Character
+		local f = c and c:FindFirstChild("IFrame")
+		if f and f:IsA("BoolValue") and not f.Value then
+			f.Value = true
+		end
+	end
+
+	function ANON_DH.iframe_off()
+		local c = lp.Character
+		local f = c and c:FindFirstChild("IFrame")
+		if f and f:IsA("BoolValue") then
+			f.Value = false
+		end
+	end
+
+	function ANON_DH.antifling()
+		local c = lp.Character
+		if not c then
+			return
+		end
+		local h = c:FindFirstChildOfClass("Humanoid")
+		if h and h.PlatformStand then
+			h.PlatformStand = false
+		end
+		for _, p in ipairs(c:GetDescendants()) do
+			if p:IsA("BasePart") and p.AssemblyLinearVelocity.Magnitude > 150 then
+				p.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+				p.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+			end
+		end
+	end
+
+	function ANON_DH.autoshoot(on)
+		pcall(function()
+			lp:SetAttribute("AutoShoot", on)
+		end)
+	end
+end
+
 -- god
 -- health on this game is server owned: a client write to MaxHealth/Health is
 -- stomped back to 100 within a couple of seconds. so god here is not "one big
@@ -532,6 +655,15 @@ task.spawn(function()
 		end
 		if S.invis then
 			pcall(invis_set, true)
+		end
+		if S.dh_hitbox then
+			pcall(ANON_DH.hit_sweep)
+		end
+		if S.dh_iframe then
+			pcall(ANON_DH.iframe_hold)
+		end
+		if S.dh_anti then
+			pcall(ANON_DH.antifling)
 		end
 		if S.god then
 			god_blind()
@@ -2359,6 +2491,79 @@ local ACTIONS = {
 			note("invisible " .. tostring(S.invis))
 		end,
 	},
+	dh_hitbox = {
+		label = "Hitbox expand",
+		kind = "toggle",
+		get = function()
+			return S.dh_hitbox
+		end,
+		set = function()
+			S.dh_hitbox = not S.dh_hitbox
+			if S.dh_hitbox then
+				ANON_DH.hit_sweep()
+				note("hitboxes " .. tostring(S.dh_hit_size) .. "x")
+			else
+				ANON_DH.hit_clear()
+				note("hitboxes normal")
+			end
+		end,
+	},
+	dh_hit_size = {
+		label = "Hitbox size",
+		kind = "slider",
+		min = 2,
+		max = 20,
+		step = 1,
+		suffix = "x",
+		get = function()
+			return S.dh_hit_size
+		end,
+		set = function(v)
+			S.dh_hit_size = v
+			if S.dh_hitbox then
+				ANON_DH.hit_sweep()
+			end
+		end,
+	},
+	dh_iframe = {
+		label = "IFrame hold",
+		kind = "toggle",
+		get = function()
+			return S.dh_iframe
+		end,
+		set = function()
+			S.dh_iframe = not S.dh_iframe
+			if S.dh_iframe then
+				ANON_DH.iframe_hold()
+			else
+				ANON_DH.iframe_off()
+			end
+			note("iframe " .. tostring(S.dh_iframe))
+		end,
+	},
+	dh_anti = {
+		label = "Anti-fling",
+		kind = "toggle",
+		get = function()
+			return S.dh_anti
+		end,
+		set = function()
+			S.dh_anti = not S.dh_anti
+			note("anti-fling " .. tostring(S.dh_anti))
+		end,
+	},
+	dh_autoshoot = {
+		label = "Auto-shoot (game)",
+		kind = "toggle",
+		get = function()
+			return S.dh_autoshoot
+		end,
+		set = function()
+			S.dh_autoshoot = not S.dh_autoshoot
+			ANON_DH.autoshoot(S.dh_autoshoot)
+			note("autoshoot " .. tostring(S.dh_autoshoot))
+		end,
+	},
 	god = {
 		label = "Godmode",
 		kind = "toggle",
@@ -2935,6 +3140,13 @@ local ACTIONS = {
 			S.noclip = false
 			S.invis = false
 			invis_set(false)
+			S.dh_hitbox = false
+			ANON_DH.hit_clear()
+			S.dh_iframe = false
+			ANON_DH.iframe_off()
+			S.dh_anti = false
+			S.dh_autoshoot = false
+			ANON_DH.autoshoot(false)
 			S.god = false
 			S.esp_mobs = false
 			S.esp_bags = false

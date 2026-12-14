@@ -227,6 +227,27 @@ return {
 			},
 		},
 
+		-- Da Hood: movement is server validated, so no speed and no fly. the
+		-- wins here are hitbox expansion, teleport, and aim, in that order.
+		["2788229376"] = {
+			title = "DA HOOD",
+			rows = {
+				{ group = "AIM", items = { "aim", "aim_part", "aim_fov", "aim_speed", "aim_los", "aim_hold", "aim_fire", "dh_autoshoot" } },
+				{ group = "HITBOX", items = { "dh_hitbox", "dh_hit_size" } },
+				{ group = "ESP", items = { "esp_players", "esp_entities", "esp_clear", "esp_perf" } },
+				{
+					group = "TELEPORT",
+					items = {
+						"tp_nearest_player",
+						{ group = "Player", source = "players" },
+					},
+				},
+				{ group = "SURVIVE", items = { "dh_iframe", "dh_anti", "god", "health_hold", "noclip", "invis", "afk" } },
+				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
+				{ group = "SYSTEM", items = { "stop_all", "reload", "unload" } },
+			},
+		},
+
 		-- Ugc / West Corner (social hangout): generic + this place's attributes
 		["82814036384122"] = {
 			title = "UGC",
