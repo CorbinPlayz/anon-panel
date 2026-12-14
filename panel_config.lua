@@ -152,6 +152,24 @@ return {
 			},
 		},
 
+		-- Murder Mystery 2: role tags come from the round tools (knife / gun)
+		["142823291"] = {
+			title = "MURDER MYSTERY 2",
+			rows = {
+				{ group = "ESP", items = { "esp_players", "esp_roles", "esp_clear" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "noclip", "god", "afk" } },
+				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
+				{
+					group = "PLAYERS",
+					items = {
+						{ group = "Player", source = "players" },
+						"tp_nearest_player",
+					},
+				},
+				{ group = "SYSTEM", items = { "stop_all", "reload", "unload" } },
+			},
+		},
+
 		-- Ugc / West Corner (social hangout): generic + this place's attributes
 		["82814036384122"] = {
 			title = "UGC",

@@ -84,6 +84,7 @@ local S = {
 	esp_bags = false,
 	esp_players = false,
 	esp_perf = false,
+	esp_roles = false,
 	esp_animals = false,
 	aim = false,
 	aim_fire = false,
@@ -765,6 +766,45 @@ local function team_of(plr)
 	return tostring(t)
 end
 
+-- murder-mystery roles: the server never replicates a role, but it does hand
+-- the round tool to its owner. knife in Backpack/Character = murderer, gun =
+-- sheriff, neither = innocent. read-only, about ten children per player.
+local function role_of(plr)
+	local function holds(name)
+		local char = plr.Character
+		if char then
+			for _, c in ipairs(char:GetChildren()) do
+				if c:IsA("Tool") and c.Name == name then
+					return true
+				end
+			end
+		end
+		local bp = plr:FindFirstChild("Backpack")
+		if bp then
+			for _, c in ipairs(bp:GetChildren()) do
+				if c:IsA("Tool") and c.Name == name then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	if holds("Knife") then
+		return "MURDERER", Color3.fromRGB(255, 72, 72)
+	end
+	if holds("Gun") then
+		return "SHERIFF", Color3.fromRGB(86, 160, 255)
+	end
+	return "INNOCENT", Color3.fromRGB(120, 216, 142)
+end
+
+if getgenv then
+	getgenv().anon_role_of = function(plr)
+		local tag = role_of(plr)
+		return tag
+	end
+end
+
 local function project(cam, p)
 	local v, on = cam:WorldToViewportPoint(p)
 	if not on or v.Z <= 0.2 then
@@ -857,7 +897,13 @@ local function get_rig(plr, char)
 			-- no joints to validate in perf mode; char identity is enough
 			return rec
 		end
-		local ok = #rec.joints > 0
+		if #rec.joints == 0 then
+			-- custom avatars (murder-mystery rigs, weld-based models) have no
+			-- Motor6D to track. without this a zero-joint rig rebuilt every
+			-- frame, churning Drawing objects.
+			return rec
+		end
+		local ok = true
 		for i = 1, #rec.joints do
 			local j = rec.joints[i]
 			if j[1].Parent ~= char or j[2].Parent ~= char then
@@ -913,6 +959,14 @@ local function skel_tick()
 						else
 							color = enemy_color
 							tag = "ENEMY"
+						end
+					end
+					-- roles win over team colors when the toggle is on
+					if S.esp_roles then
+						local rt, rc = role_of(plr)
+						if rt then
+							tag = rt
+							color = rc
 						end
 					end
 
@@ -2248,6 +2302,17 @@ local ACTIONS = {
 		end,
 		set = function()
 			S.esp_animals = not S.esp_animals
+		end,
+	},
+	esp_roles = {
+		label = "Roles (MM)",
+		kind = "toggle",
+		get = function()
+			return S.esp_roles
+		end,
+		set = function()
+			S.esp_roles = not S.esp_roles
+			note("role esp " .. tostring(S.esp_roles))
 		end,
 	},
 	esp_clear = {
