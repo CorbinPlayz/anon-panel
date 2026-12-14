@@ -97,6 +97,8 @@ local S = {
 	dh_iframe = false,
 	dh_anti = false,
 	dh_autoshoot = false,
+	dh_speed = false,
+	dh_speed_val = 60,
 	esp_animals = false,
 	aim = false,
 	aim_fire = false,
@@ -354,6 +356,13 @@ ANON_DH.orig = setmetatable({}, { __mode = "k" })
 
 do
 	local DH = ANON_DH
+	-- a previous generation may have left a speed loop running; retire it
+	if DH.speed_conn then
+		pcall(function()
+			DH.speed_conn:Disconnect()
+		end)
+		DH.speed_conn = nil
+	end
 	local parts = {
 		Head = true,
 		Torso = true,
@@ -450,6 +459,57 @@ do
 		pcall(function()
 			lp:SetAttribute("AutoShoot", on)
 		end)
+	end
+
+	-- walkspeed is written back by the server every frame, so ground speed has
+	-- to move the part directly instead of asking the humanoid to walk faster.
+	-- teleport holds in this game (1100 studs measured), so stepping the root a
+	-- little each frame lands where it was aimed.
+	function ANON_DH.speed_start()
+		local DH2 = ANON_DH
+		if DH2.speed_conn then
+			return
+		end
+		DH2.speed_conn = RunService.RenderStepped:Connect(function(dt)
+			if not S.dh_speed then
+				return
+			end
+			local c = lp.Character
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			local hrp = c and c:FindFirstChild("HumanoidRootPart")
+			if not (h and hrp and h.Health > 0) then
+				return
+			end
+			local cam = workspace.CurrentCamera
+			local dir = Vector3.zero
+			if UIS:IsKeyDown(Enum.KeyCode.W) then
+				dir += cam.CFrame.LookVector
+			end
+			if UIS:IsKeyDown(Enum.KeyCode.S) then
+				dir -= cam.CFrame.LookVector
+			end
+			if UIS:IsKeyDown(Enum.KeyCode.A) then
+				dir -= cam.CFrame.RightVector
+			end
+			if UIS:IsKeyDown(Enum.KeyCode.D) then
+				dir += cam.CFrame.RightVector
+			end
+			if dir.Magnitude > 0.05 then
+				local flat = Vector3.new(dir.X, 0, dir.Z)
+				if flat.Magnitude > 0.05 then
+					hrp.CFrame = hrp.CFrame + flat.Unit * ((S.dh_speed_val or 60) * dt)
+				end
+			end
+		end)
+	end
+
+	function ANON_DH.speed_stop()
+		if ANON_DH.speed_conn then
+			pcall(function()
+				ANON_DH.speed_conn:Disconnect()
+			end)
+			ANON_DH.speed_conn = nil
+		end
 	end
 end
 
@@ -2564,6 +2624,37 @@ local ACTIONS = {
 			note("autoshoot " .. tostring(S.dh_autoshoot))
 		end,
 	},
+	dh_speed = {
+		label = "Ground speed",
+		kind = "toggle",
+		get = function()
+			return S.dh_speed
+		end,
+		set = function()
+			S.dh_speed = not S.dh_speed
+			if S.dh_speed then
+				ANON_DH.speed_start()
+				note("speed " .. tostring(S.dh_speed_val) .. " studs/s")
+			else
+				ANON_DH.speed_stop()
+				note("speed off")
+			end
+		end,
+	},
+	dh_speed_val = {
+		label = "Speed rate",
+		kind = "slider",
+		min = 20,
+		max = 250,
+		step = 10,
+		suffix = "studs/s",
+		get = function()
+			return S.dh_speed_val
+		end,
+		set = function(v)
+			S.dh_speed_val = v
+		end,
+	},
 	god = {
 		label = "Godmode",
 		kind = "toggle",
@@ -3147,6 +3238,8 @@ local ACTIONS = {
 			S.dh_anti = false
 			S.dh_autoshoot = false
 			ANON_DH.autoshoot(false)
+			S.dh_speed = false
+			ANON_DH.speed_stop()
 			S.god = false
 			S.esp_mobs = false
 			S.esp_bags = false

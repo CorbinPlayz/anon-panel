@@ -234,6 +234,7 @@ return {
 			rows = {
 				{ group = "AIM", items = { "aim", "aim_part", "aim_fov", "aim_speed", "aim_los", "aim_hold", "aim_fire", "dh_autoshoot" } },
 				{ group = "HITBOX", items = { "dh_hitbox", "dh_hit_size" } },
+				{ group = "MOVE", items = { "fly", "fly_speed", "dh_speed", "dh_speed_val", "jump_val", "noclip", "invis" } },
 				{ group = "ESP", items = { "esp_players", "esp_entities", "esp_clear", "esp_perf" } },
 				{
 					group = "TELEPORT",
