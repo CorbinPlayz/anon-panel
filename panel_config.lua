@@ -5,6 +5,8 @@
 -- schema
 --   keys           top-level or per-section keybind, e.g. keys = { "F6" }
 --   fly_key        hotkey that toggles fly anywhere, panel closed, mouse locked
+--   esp_perf       per-section: true starts player ESP in head-only mode (no
+--                  bone rig, just the head ring + name). toggle row flips it.
 --   cursor         per-game, inside a games[...] section: true = Insert hands
 --                  the mouse back in that game. off unless a game asks for it.
 --   theme          accent / accent2 / bg / card / text / dim, hex strings
@@ -115,9 +117,12 @@ return {
 		-- REALISTIC HOOD TESTING
 		["12673840215"] = {
 			title = "REALISTIC HOOD",
+			-- aimbot game: start the ESP in perf mode (head marker only) so the
+			-- rig never eats frames while aiming. toggle row switches it back.
+			esp_perf = true,
 			rows = {
 				{ group = "COMBAT", items = { "aim", "aim_fire", "aim_fov", "aim_speed", "aim_los", "aim_hold", "aim_part" } },
-				{ group = "ESP", items = { "esp_players", "esp_clear" } },
+				{ group = "ESP", items = { "esp_players", "esp_perf", "esp_clear" } },
 				{ group = "MOVE", items = { "speed_val", "fly", "speed", "noclip", "god", "afk" } },
 				{
 					group = "TELEPORT",

@@ -83,6 +83,7 @@ local S = {
 	esp_mobs = false,
 	esp_bags = false,
 	esp_players = false,
+	esp_perf = false,
 	esp_animals = false,
 	aim = false,
 	aim_fire = false,
@@ -773,18 +774,24 @@ local function project(cam, p)
 end
 
 local function build_rig(plr, char)
+	-- perf mode skips the bone scan entirely: no Motor6D walk, no line objects,
+	-- only the head circle and the two tags. ~17 joints per player saved.
+	local perf = S.esp_perf == true
 	local rec = {
 		char = char,
+		perf = perf,
 		joints = {},
 		lines = {},
 		name = new_text(13),
 		dist = new_text(11),
 	}
 	if has_drawing then
-		for _, d in ipairs(char:GetDescendants()) do
-			if d:IsA("Motor6D") and d.Part0 and d.Part1 then
-				rec.joints[#rec.joints + 1] = { d.Part0, d.Part1 }
-				rec.lines[#rec.lines + 1] = new_line()
+		if not perf then
+			for _, d in ipairs(char:GetDescendants()) do
+				if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+					rec.joints[#rec.joints + 1] = { d.Part0, d.Part1 }
+					rec.lines[#rec.lines + 1] = new_line()
+				end
 			end
 		end
 		local okc, circ = pcall(function()
@@ -841,8 +848,13 @@ end
 
 local function get_rig(plr, char)
 	local rec = skel[plr]
-	if rec and rec.char == char then
+	local perf = S.esp_perf == true
+	if rec and rec.char == char and rec.perf == perf then
 		if not has_drawing then
+			return rec
+		end
+		if perf then
+			-- no joints to validate in perf mode; char identity is enough
 			return rec
 		end
 		local ok = #rec.joints > 0
@@ -1005,6 +1017,19 @@ if getgenv then
 			skel_conn:Disconnect()
 		end)
 		pcall(skel_clear)
+	end
+	-- read-only counters so a live check can prove perf mode dropped the rig
+	getgenv().anon_skel_stats = function()
+		local n, joints, lines, heads = 0, 0, 0, 0
+		for _, rec in pairs(skel) do
+			n += 1
+			joints += #rec.joints
+			lines += #rec.lines
+			if rec.circle and rec.circle.Visible then
+				heads += 1
+			end
+		end
+		return { players = n, joints = joints, lines = lines, heads = heads, perf = S.esp_perf }
 	end
 end
 end
@@ -1997,6 +2022,17 @@ local ACTIONS = {
 		end,
 		set = function()
 			S.esp_players = not S.esp_players
+		end,
+	},
+	esp_perf = {
+		label = "Perf: head only",
+		kind = "toggle",
+		get = function()
+			return S.esp_perf
+		end,
+		set = function()
+			S.esp_perf = not S.esp_perf
+			note("esp perf " .. tostring(S.esp_perf))
 		end,
 	},
 	esp_animals = {
@@ -4235,6 +4271,7 @@ if getgenv then
 			fly = S.fly,
 			fly_want = S.fly_want,
 			cursor = S.cursor,
+			perf = S.esp_perf,
 		}
 	end
 
@@ -4374,6 +4411,11 @@ local function apply_section(sec)
 	-- cursor handoff is opt-in per game. most games do not pin the mouse, and
 	-- toggling the lock there is pure noise.
 	S.cursor = (sec.cursor == true)
+	-- performance ESP: a game section can start with the bone rig off so only
+	-- the head marker and tags draw. the row toggle still flips it at runtime.
+	if sec.esp_perf ~= nil then
+		S.esp_perf = (sec.esp_perf == true)
+	end
 
 	frame.BackgroundColor3 = P.bg
 	bg_grad.Color = ColorSequence.new({

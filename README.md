@@ -32,7 +32,7 @@ Both keys are configurable. `keys = { "F6" }` and `fly_key = "F5"` at the top of
 
 **Universal tab** (`GENERIC`): fly, speed, jump, noclip, god, health hold, AFK, player ESP, fullbright, player roster with teleport, script dump, stop all, reload, unload.
 
-**Player ESP**: real avatar skeleton, name tag, head ring. Team colors read the player's `Team` attribute — allies blue, enemies red, tagged `ALLY` / `ENEMY` with health percent and distance.
+**Player ESP**: real avatar skeleton, name tag, head ring. Team colors read the player's `Team` attribute — allies blue, enemies red, tagged `ALLY` / `ENEMY` with health percent and distance. Performance mode drops the bone rig and draws only the head marker plus tags; REALISTIC HOOD starts in it.
 
 **Game sections**: a `games["place_id"]` block in `panel_config.lua` adds rows for that place only. Unlisted games get the universal tab titled with the real game name.
 
@@ -59,7 +59,7 @@ return {
 }
 ```
 
-A section accepts `title`, `keys`, `theme`, `ui`, `cursor` and `rows`. Rows are buttons, toggles, sliders, pickers, expandable groups, or live lists (`source = "players"` / `"zones"`).
+A section accepts `title`, `keys`, `theme`, `ui`, `cursor`, `esp_perf` and `rows`. Rows are buttons, toggles, sliders, pickers, expandable groups, or live lists (`source = "players"` / `"zones"`).
 
 ## Files
 
