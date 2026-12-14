@@ -99,6 +99,7 @@ local S = {
 	dh_autoshoot = false,
 	dh_speed = false,
 	dh_speed_val = 60,
+	fling = false,
 	esp_animals = false,
 	aim = false,
 	aim_fire = false,
@@ -511,6 +512,89 @@ do
 			ANON_DH.speed_conn = nil
 		end
 	end
+
+	-- fling: the engine gives the client authority over its own character's
+	-- assembly, so a very large angular force on the root is replicated. anyone
+	-- who touches the spinning body gets the separation solved at that speed and
+	-- leaves at whatever the solver throws them at.
+	function ANON_DH.fling_hold()
+		local c = lp.Character
+		local hrp = c and c:FindFirstChild("HumanoidRootPart")
+		if not hrp then
+			return
+		end
+		local h = c:FindFirstChildOfClass("Humanoid")
+		if h and not h.PlatformStand then
+			h.PlatformStand = true
+		end
+		if ANON_DH.fling_bav and ANON_DH.fling_bav.Parent ~= hrp then
+			pcall(function()
+				ANON_DH.fling_bav:Destroy()
+			end)
+			ANON_DH.fling_bav = nil
+		end
+		if not ANON_DH.fling_bav then
+			local bav = Instance.new("BodyAngularVelocity")
+			bav.AngularVelocity = Vector3.new(0, 9e4, 0)
+			bav.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+			bav.Parent = hrp
+			ANON_DH.fling_bav = bav
+		end
+	end
+
+	function ANON_DH.fling_stop()
+		if ANON_DH.fling_bav then
+			pcall(function()
+				ANON_DH.fling_bav:Destroy()
+			end)
+			ANON_DH.fling_bav = nil
+		end
+		local c = lp.Character
+		local h = c and c:FindFirstChildOfClass("Humanoid")
+		if h then
+			h.PlatformStand = false
+		end
+		if c then
+			for _, p in ipairs(c:GetDescendants()) do
+				if p:IsA("BasePart") then
+					p.AssemblyAngularVelocity = Vector3.zero
+					p.AssemblyLinearVelocity = Vector3.zero
+				end
+			end
+		end
+	end
+
+	function ANON_DH.fling_nearest()
+		local c = lp.Character
+		local hrp = c and c:FindFirstChild("HumanoidRootPart")
+		if not hrp then
+			return false
+		end
+		local target, best
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= lp then
+				local t = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if t then
+					local d = (t.Position - hrp.Position).Magnitude
+					if not best or d < best then
+						best, target = d, t
+					end
+				end
+			end
+		end
+		if not target then
+			return false
+		end
+		hrp.CFrame = target.CFrame * CFrame.new(0, 0, 1.5)
+		task.wait(0.08)
+		ANON_DH.fling_hold()
+		task.delay(1.4, function()
+			if not S.fling then
+				ANON_DH.fling_stop()
+			end
+		end)
+		return true
+	end
 end
 
 -- god
@@ -724,6 +808,9 @@ task.spawn(function()
 		end
 		if S.dh_anti then
 			pcall(ANON_DH.antifling)
+		end
+		if S.fling then
+			pcall(ANON_DH.fling_hold)
 		end
 		if S.god then
 			god_blind()
@@ -2655,6 +2742,31 @@ local ACTIONS = {
 			S.dh_speed_val = v
 		end,
 	},
+	fling = {
+		label = "Fling (spin)",
+		kind = "toggle",
+		get = function()
+			return S.fling
+		end,
+		set = function()
+			S.fling = not S.fling
+			if S.fling then
+				ANON_DH.fling_hold()
+				note("fling on -- touch to launch")
+			else
+				ANON_DH.fling_stop()
+				note("fling off")
+			end
+		end,
+	},
+	fling_burst = {
+		label = "Fling nearest",
+		kind = "action",
+		run = function()
+			local ok = ANON_DH.fling_nearest()
+			note(ok and "fling -> nearest" or "nobody close")
+		end,
+	},
 	god = {
 		label = "Godmode",
 		kind = "toggle",
@@ -3240,6 +3352,8 @@ local ACTIONS = {
 			ANON_DH.autoshoot(false)
 			S.dh_speed = false
 			ANON_DH.speed_stop()
+			S.fling = false
+			ANON_DH.fling_stop()
 			S.god = false
 			S.esp_mobs = false
 			S.esp_bags = false
@@ -5092,7 +5206,7 @@ end
 if getgenv then
 	getgenv().anon_panel_debug = function()
 		return {
-			ver = "1.5.1",
+			ver = "1.5.2",
 			gen = GEN,
 			loaded = getgenv().anon_panel_loaded,
 			fly_key = S.fly_key and S.fly_key.Name or "nil",
