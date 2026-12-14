@@ -14,11 +14,15 @@ if getgenv and getgenv().anon_panel_loaded then
 	pcall(function()
 		local pl = Players.LocalPlayer
 		local pg = pl and pl:FindFirstChild("PlayerGui")
-		prev_panel = (pg and pg:FindFirstChild("AnonPanel")) and true or false
+		local old = pg and pg:FindFirstChild("AnonPanel")
+		if old then
+			-- a rerun is an upgrade, not a conflict. drop the stale gui so the
+			-- new instance can build, then let the generation bump below retire
+			-- every loop the old one left running.
+			prev_panel = true
+			old:Destroy()
+		end
 	end)
-	if prev_panel then
-		return
-	end
 end
 if getgenv then
 	getgenv().anon_panel_loaded = true

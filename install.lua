@@ -1,10 +1,18 @@
 -- install.lua -- fetch ANON PANEL into the executor workspace, then load it.
 -- usage: loadstring(game:HttpGet("https://raw.githubusercontent.com/CorbinPlayz/anon-panel/main/install.lua"))()
+--
+-- two sources on purpose. raw.githubusercontent caches every file at the edge
+-- for 300 seconds after a push, so a friend rerunning the link can still get
+-- the previous build. the contents API is served straight from git with no
+-- CDN, so it is current within seconds. API first, raw as the fallback for
+-- rate limits and offline edges.
 
-local BASE = "https://raw.githubusercontent.com/CorbinPlayz/anon-panel/main/"
+local REPO = "CorbinPlayz/anon-panel"
+local BRANCH = "main"
+local BASE = "https://raw.githubusercontent.com/" .. REPO .. "/" .. BRANCH .. "/"
+local API = "https://api.github.com/repos/" .. REPO .. "/contents/"
 local FILES = { "panel_config.lua", "car_tp.lua", "panel.lua" }
--- a real build must contain this. if it is missing, the CDN served something
--- older than the push and the download is thrown away.
+-- a real build must contain this. if it is missing the download is thrown away.
 local MARKER = "anon_panel_debug"
 
 local function notify(text)
@@ -18,11 +26,49 @@ local function notify(text)
 	print("[anon] " .. tostring(text))
 end
 
-local function fetch(name, stamp)
-	-- cache buster first: raw.githubusercontent can hand back a panel from
-	-- before the last push for a few minutes, and a stale panel is worse than
-	-- a slow start
-	local tries = { BASE .. name .. "?v=" .. stamp, BASE .. name .. "?v=" .. stamp .. "b", BASE .. name }
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+local function b64decode(s)
+	local out, acc, bits = {}, 0, 0
+	for i = 1, #s do
+		local v = B64:find(s:sub(i, i), 1, true)
+		if v then
+			acc = acc * 64 + (v - 1)
+			bits += 6
+			if bits >= 8 then
+				bits -= 8
+				local div = 2 ^ bits
+				out[#out + 1] = string.char(math.floor(acc / div) % 256)
+				acc = acc % div
+			end
+		end
+	end
+	return table.concat(out)
+end
+
+local function from_api(name)
+	local ok, body = pcall(function()
+		return game:HttpGet(API .. name .. "?ref=" .. BRANCH)
+	end)
+	if not ok or type(body) ~= "string" then
+		return nil
+	end
+	local content = body:match('"content"%s*:%s*"([^"]*)"')
+	if not content then
+		return nil
+	end
+	-- github wraps the base64 in newlines, escaped in json
+	content = content:gsub("\\n", "")
+	local data = b64decode(content)
+	if #data > 40 then
+		return data
+	end
+	return nil
+end
+
+local function from_raw(name)
+	local stamp = tostring(math.floor(os.clock() * 100000))
+	local tries = { BASE .. name, BASE .. name .. "?v=" .. stamp }
 	for _, url in ipairs(tries) do
 		local ok, data = pcall(function()
 			return game:HttpGet(url)
@@ -51,33 +97,27 @@ if type(writefile) ~= "function" then
 end
 
 local panel_src
+local source
 local failed = {}
-local stamp = tostring(math.floor(os.clock() * 100000))
 
--- two passes: a bad first download gets one clean retry with a new stamp
-for attempt = 1, 2 do
-	panel_src = nil
-	failed = {}
-	for _, name in ipairs(FILES) do
-		local data = fetch(name, stamp .. attempt)
-		if data then
-			local ok = pcall(writefile, name, data)
-			if not ok then
-				failed[#failed + 1] = name
-			end
-			if name == "panel.lua" then
-				panel_src = data
-			end
-		elseif name == "panel.lua" then
-			panel_src = cached(name)
+for _, name in ipairs(FILES) do
+	local data = from_api(name)
+	local via = "api"
+	if not data then
+		data = from_raw(name)
+		via = "raw"
+	end
+	if data then
+		if not pcall(writefile, name, data) then
+			failed[#failed + 1] = name
 		end
-	end
-	if panel_src and panel_src:find(MARKER, 1, true) then
-		break
-	end
-	if attempt == 1 then
-		notify("link served an old build, retrying fresh")
-		task.wait(0.5)
+		if name == "panel.lua" then
+			panel_src = data
+			source = via
+		end
+	elseif name == "panel.lua" and not panel_src then
+		panel_src = cached(name)
+		source = "cached"
 	end
 end
 
@@ -95,6 +135,13 @@ if not panel_src:find(MARKER, 1, true) then
 	return
 end
 
+-- a running panel refuses to be replaced twice over: retire it first so the
+-- new chunk actually builds. works on old builds too, they all expose this.
+if getgenv and type(getgenv().anon_panel_do) == "function" then
+	pcall(getgenv().anon_panel_do, "unload")
+	task.wait(0.2)
+end
+
 local chunk = loadstring(panel_src)
 if type(chunk) ~= "function" then
 	notify("panel.lua did not compile")
@@ -106,6 +153,6 @@ chunk()
 if getgenv and type(getgenv().anon_panel_debug) == "function" then
 	local ok, d = pcall(getgenv().anon_panel_debug)
 	if ok and d then
-		notify("panel " .. tostring(d.ver) .. " loaded")
+		notify("panel " .. tostring(d.ver) .. " loaded (" .. tostring(source) .. ")")
 	end
 end
