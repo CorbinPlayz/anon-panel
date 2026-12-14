@@ -4999,7 +4999,7 @@ end
 if getgenv then
 	getgenv().anon_panel_debug = function()
 		return {
-			ver = "1.5.0",
+			ver = "1.5.1",
 			gen = GEN,
 			loaded = getgenv().anon_panel_loaded,
 			fly_key = S.fly_key and S.fly_key.Name or "nil",
