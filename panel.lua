@@ -1,5 +1,5 @@
 -- panel.lua -- config-driven control panel. F6 toggles (F5 kept, override with keys = {"F6"}).
--- layout comes from panel_config.lua in the executor workspace, edit that,
+-- layout comes from panel_config.lua (Downloads\Agents\workspace\), edit that,
 -- then SYSTEM > Reload config. falls back to a built-in layout if the file is missing.
 -- engines: fly, speed, noclip, godmode, esp, teleports, shoot-poop farm, probes.
 
@@ -4747,6 +4747,7 @@ end
 if getgenv then
 	getgenv().anon_panel_debug = function()
 		return {
+			ver = "1.5.0",
 			gen = GEN,
 			loaded = getgenv().anon_panel_loaded,
 			fly_key = S.fly_key and S.fly_key.Name or "nil",
@@ -4754,6 +4755,7 @@ if getgenv then
 			fly_want = S.fly_want,
 			cursor = S.cursor,
 			perf = S.esp_perf,
+			entities = S.esp_entities,
 			wl = WL.count(),
 		}
 	end
