@@ -6,6 +6,11 @@
 -- the previous build. the contents API is served straight from git with no
 -- CDN, so it is current within seconds. API first, raw as the fallback for
 -- rate limits and offline edges.
+--
+-- ordering rule, learned the hard way: the live panel is the last thing to go.
+-- nothing is unloaded until the replacement has already compiled, and the
+-- previous build is kept on disk so a bad update can be rolled back instead of
+-- leaving the player with no panel at all.
 
 local REPO = "CorbinPlayz/anon-panel"
 local BRANCH = "main"
@@ -96,6 +101,15 @@ if type(writefile) ~= "function" then
 	return
 end
 
+-- keep the build that is working right now, before anything overwrites it
+local prev_panel
+do
+	local data = cached("panel.lua")
+	if data and data:find(MARKER, 1, true) then
+		prev_panel = data
+	end
+end
+
 local panel_src
 local source
 local failed = {}
@@ -108,12 +122,14 @@ for _, name in ipairs(FILES) do
 		via = "raw"
 	end
 	if data then
-		if not pcall(writefile, name, data) then
-			failed[#failed + 1] = name
-		end
 		if name == "panel.lua" then
+			-- held in memory only. it does not touch the disk until it has
+			-- proven it compiles, so a broken download cannot overwrite the
+			-- build that is currently working.
 			panel_src = data
 			source = via
+		elseif not pcall(writefile, name, data) then
+			failed[#failed + 1] = name
 		end
 	elseif name == "panel.lua" and not panel_src then
 		panel_src = cached(name)
@@ -126,33 +142,77 @@ if #failed > 0 then
 end
 
 if not panel_src then
-	notify("download failed -- check the connection and rerun")
+	notify("download failed -- your current panel is untouched")
 	return
 end
 
 if not panel_src:find(MARKER, 1, true) then
-	notify("downloaded file is not the panel -- aborting")
+	notify("downloaded file is not the panel -- your current panel is untouched")
 	return
 end
 
--- a running panel refuses to be replaced twice over: retire it first so the
--- new chunk actually builds. works on old builds too, they all expose this.
+-- compile before touching anything live. a build that will not parse is a
+-- reason to do nothing, not a reason to leave the player with an empty screen.
+local chunk, compile_err = loadstring(panel_src)
+local rolled_back = false
+
+if type(chunk) ~= "function" then
+	if prev_panel then
+		chunk = loadstring(prev_panel)
+		rolled_back = true
+		notify("new build would not compile -- keeping the one you have")
+	else
+		notify("panel.lua did not compile and nothing older is cached -- left alone")
+		return
+	end
+end
+
+if type(chunk) ~= "function" then
+	notify("no usable build -- your current panel is untouched")
+	return
+end
+
+-- replacement is proven to compile. now, and only now, retire the old one.
+if not rolled_back then
+	if not pcall(writefile, "panel.lua", panel_src) then
+		notify("could not save the new build -- loading it from memory")
+	end
+end
+
 if getgenv and type(getgenv().anon_panel_do) == "function" then
 	pcall(getgenv().anon_panel_do, "unload")
 	task.wait(0.2)
 end
 
-local chunk = loadstring(panel_src)
-if type(chunk) ~= "function" then
-	notify("panel.lua did not compile")
-	return
+local ok, run_err = pcall(chunk)
+
+-- compiled but blew up while building: put the previous build back rather than
+-- leaving a half-built gui or none at all.
+if not ok and not rolled_back and prev_panel then
+	rolled_back = true
+	pcall(writefile, "panel.lua", prev_panel)
+	local again = loadstring(prev_panel)
+	if type(again) == "function" then
+		local ok2 = pcall(again)
+		if ok2 then
+			notify("new build failed to start -- rolled back to the previous one")
+		else
+			notify("new build failed and the rollback failed too -- rerun the link")
+		end
+	else
+		notify("new build failed and the rollback would not compile -- rerun the link")
+	end
+elseif not ok and rolled_back then
+	notify("that build failed to start -- rerun in a moment")
 end
 
-chunk()
-
 if getgenv and type(getgenv().anon_panel_debug) == "function" then
-	local ok, d = pcall(getgenv().anon_panel_debug)
-	if ok and d then
-		notify("panel " .. tostring(d.ver) .. " loaded (" .. tostring(source) .. ")")
+	local got, d = pcall(getgenv().anon_panel_debug)
+	if got and d then
+		local tag = source
+		if rolled_back then
+			tag = "rolled back"
+		end
+		notify("panel " .. tostring(d.ver) .. " loaded (" .. tostring(tag) .. ")")
 	end
 end
