@@ -39,7 +39,7 @@ local GENERIC = {
 			group = "MOVEMENT",
 			items = {
 				"fly", "fly_speed", "speed_val", "speed",
-				"jump_val", "noclip", "god", "health_hold", "afk",
+				"jump_val", "noclip", "invis", "god", "health_hold", "afk",
 			},
 		},
 		{ group = "VISION", items = { "esp_players", "esp_entities", "fullbright", "esp_clear" } },

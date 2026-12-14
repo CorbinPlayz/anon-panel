@@ -91,6 +91,7 @@ local S = {
 	esp_roles = false,
 	esp_items = false,
 	esp_entities = false,
+	invis = false,
 	esp_animals = false,
 	aim = false,
 	aim_fire = false,
@@ -311,6 +312,24 @@ local function noclip_apply()
 	end
 end
 
+-- invisibility is client-side by nature. LocalTransparencyModifier only changes
+-- how this machine draws the character, so the server still sees us, still
+-- collides, and other players still render us normally. what this does is make
+-- the body and its shadows vanish from your own camera, which is what the
+-- "filming" use wants. there is no client-side path to real invisibility.
+local function invis_set(on)
+	local c = lp.Character
+	if not c then
+		return
+	end
+	for _, p in ipairs(c:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.LocalTransparencyModifier = on and 1 or 0
+			p.CastShadow = not on
+		end
+	end
+end
+
 -- god
 -- health on this game is server owned: a client write to MaxHealth/Health is
 -- stomped back to 100 within a couple of seconds. so god here is not "one big
@@ -510,6 +529,9 @@ task.spawn(function()
 		task.wait(0.2)
 		if S.noclip then
 			pcall(noclip_apply)
+		end
+		if S.invis then
+			pcall(invis_set, true)
 		end
 		if S.god then
 			god_blind()
@@ -2325,6 +2347,18 @@ local ACTIONS = {
 			end
 		end,
 	},
+	invis = {
+		label = "Invisible (local)",
+		kind = "toggle",
+		get = function()
+			return S.invis
+		end,
+		set = function()
+			S.invis = not S.invis
+			invis_set(S.invis)
+			note("invisible " .. tostring(S.invis))
+		end,
+	},
 	god = {
 		label = "Godmode",
 		kind = "toggle",
@@ -2899,6 +2933,8 @@ local ACTIONS = {
 		run = function()
 			fly_stop()
 			S.noclip = false
+			S.invis = false
+			invis_set(false)
 			S.god = false
 			S.esp_mobs = false
 			S.esp_bags = false
