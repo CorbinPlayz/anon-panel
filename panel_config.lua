@@ -42,7 +42,7 @@ local GENERIC = {
 				"jump_val", "noclip", "god", "health_hold", "afk",
 			},
 		},
-		{ group = "VISION", items = { "esp_players", "fullbright", "esp_clear" } },
+		{ group = "VISION", items = { "esp_players", "esp_entities", "fullbright", "esp_clear" } },
 		{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
 		{
 			group = "PLAYERS",
@@ -176,6 +176,25 @@ return {
 			rows = {
 				{ group = "ESP", items = { "esp_players", "esp_roles", "esp_clear" } },
 				{ group = "MOVE", items = { "speed_val", "fly", "speed", "noclip", "god", "afk" } },
+				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
+				{
+					group = "PLAYERS",
+					items = {
+						{ group = "Player", source = "players" },
+						"tp_nearest_player",
+					},
+				},
+				{ group = "SYSTEM", items = { "stop_all", "reload", "unload" } },
+			},
+		},
+
+		-- The Rake (horror): the monster is a plain workspace model with a
+		-- Humanoid, so entity ESP sees it the same way it sees a player.
+		["2413927524"] = {
+			title = "THE RAKE",
+			rows = {
+				{ group = "ESP", items = { "esp_entities", "esp_players", "esp_items", "esp_clear" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "god", "afk" } },
 				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
 				{
 					group = "PLAYERS",

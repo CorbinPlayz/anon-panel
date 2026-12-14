@@ -86,6 +86,7 @@ local S = {
 	esp_perf = false,
 	esp_roles = false,
 	esp_items = false,
+	esp_entities = false,
 	esp_animals = false,
 	aim = false,
 	aim_fire = false,
@@ -1099,14 +1100,41 @@ if getgenv then
 end
 end
 
-local function match_creature(name)
-	local n = string.lower(name)
-	return n:find("sheldon") or n:find("meemaw") or n:find("george") or n:find("monster") or n:find("boss")
-end
-
 local function match_bag(name)
 	local n = string.lower(name)
 	return n:find("money") or n:find("bag") or n:find("cash")
+end
+
+-- name is the only public signal for what a non-player humanoid is. the word
+-- lists live inside the block so they close over as upvalues instead of eating
+-- chunk registers, which are already at the ceiling.
+local entity_kind
+do
+	local hostile = {
+		"rake", "monster", "boss", "sheldon", "meemaw", "george", "demon",
+		"entity", "zombie", "killer", "beast", "stalker", "wendigo", "siren",
+		"ghost", "horror", "mimic", "infected", "hound", "spider", "mutant",
+		"predator", "anomaly",
+	}
+	local friendly = {
+		"merchant", "vendor", "trader", "shop", "npc", "guide", "quest",
+		"friendly", "ally", "pet", "dog", "cat", "deer", "rabbit", "bird",
+	}
+
+	entity_kind = function(model)
+		local n = string.lower(model.Name)
+		for _, w in ipairs(hostile) do
+			if n:find(w) then
+				return "HOSTILE", Color3.fromRGB(255, 64, 72)
+			end
+		end
+		for _, w in ipairs(friendly) do
+			if n:find(w) then
+				return "FRIENDLY", Color3.fromRGB(120, 220, 160)
+			end
+		end
+		return "NPC", Color3.fromRGB(210, 200, 255)
+	end
 end
 
 local function esp_tick()
@@ -1123,7 +1151,7 @@ local function esp_tick()
 		local mob_hits, bag_hits = 0, 0
 		for _, d in ipairs(workspace:GetDescendants()) do
 			if d:IsA("BasePart") then
-				if S.esp_mobs and mob_hits < 40 and match_creature(d.Name) then
+				if S.esp_mobs and mob_hits < 40 and entity_kind(d) == "HOSTILE" then
 					mob_hits += 1
 					tag(d, Color3.fromRGB(255, 90, 90), d.Name, math.floor((d.Position - cam_pos).Magnitude) .. "m")
 				elseif S.esp_bags and bag_hits < 40 and match_bag(d.Name) then
@@ -1147,6 +1175,45 @@ local function esp_tick()
 				if n:find("keycard") or n:find("cash") or n:find("armor") or n:find("taser") or n:find("c4") or (n:find("gun") and not n:find("gunstore")) then
 					hit += 1
 					tag(d, Color3.fromRGB(120, 230, 255), d.Name, math.floor((d.Position - cam_pos).Magnitude) .. "m")
+				end
+			end
+		end
+	end
+
+	if S.esp_entities then
+		-- non-player humanoids: monsters, animals, merchants. one card on the
+		-- head, classified by name, health along the bottom.
+		local player_chars = {}
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr.Character then
+				player_chars[plr.Character] = true
+			end
+		end
+		local hits = 0
+		for _, d in ipairs(workspace:GetDescendants()) do
+			if hits >= 40 then
+				break
+			end
+			if d:IsA("Model") and not player_chars[d] then
+				local hum = d:FindFirstChildOfClass("Humanoid")
+				local part = hum and (d:FindFirstChild("Head") or d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart"))
+				if part then
+					local dist = (part.Position - cam_pos).Magnitude
+					if dist < 4000 then
+						hits += 1
+						local kind, color = entity_kind(d)
+						local detail = ""
+						local frac = nil
+						if hum.MaxHealth > 0 and hum.MaxHealth < 1e9 then
+							frac = hum.Health / hum.MaxHealth
+							detail = math.floor(frac * 100) .. "% "
+						end
+						detail = detail .. math.floor(dist) .. "m"
+						if kind == "HOSTILE" and dist < 90 then
+							detail = detail .. "  << HERE"
+						end
+						tag(part, color, kind .. "  " .. d.Name, detail, frac)
+					end
 				end
 			end
 		end
@@ -1185,8 +1252,10 @@ end
 
 task.spawn(function()
 	while alive() do
-		task.wait(1.5)
-		if S.esp_mobs or S.esp_bags then
+		-- hostile tracking wants a faster beat than loot; the scan is one
+		-- descendant walk either way, so this is the only cost
+		task.wait(S.esp_entities and 0.8 or 1.5)
+		if S.esp_mobs or S.esp_bags or S.esp_items or S.esp_animals or S.esp_entities then
 			pcall(esp_tick)
 		elseif next(esp) then
 			pcall(esp_clear)
@@ -2353,6 +2422,20 @@ local ACTIONS = {
 			note("item esp " .. tostring(S.esp_items))
 		end,
 	},
+	esp_entities = {
+		label = "Entities / monsters",
+		kind = "toggle",
+		get = function()
+			return S.esp_entities
+		end,
+		set = function()
+			S.esp_entities = not S.esp_entities
+			note("entity esp " .. tostring(S.esp_entities))
+			if S.esp_entities then
+				pcall(esp_tick)
+			end
+		end,
+	},
 	esp_clear = {
 		label = "Clear ESP",
 		kind = "action",
@@ -2362,6 +2445,7 @@ local ACTIONS = {
 			S.esp_players = false
 			S.esp_animals = false
 			S.esp_items = false
+			S.esp_entities = false
 			esp_clear()
 		end,
 	},
@@ -2815,6 +2899,9 @@ local ACTIONS = {
 			S.esp_mobs = false
 			S.esp_bags = false
 			S.esp_players = false
+			S.esp_animals = false
+			S.esp_items = false
+			S.esp_entities = false
 			S.squat = false
 			S.fart = false
 			S.flight_access = false
