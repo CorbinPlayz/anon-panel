@@ -40,7 +40,6 @@ local GENERIC = {
 			items = {
 				"fly", "fly_speed", "speed_val", "speed",
 				"jump_val", "noclip", "invis", "god", "health_hold", "afk",
-				"fling", "fling_burst",
 			},
 		},
 		{ group = "VISION", items = { "esp_players", "esp_entities", "fullbright", "esp_clear" } },
@@ -98,7 +97,7 @@ return {
 					group = "MOVEMENT",
 					items = {
 						"fly", "fly_speed", "speed_val", "speed",
-						"jump_val", "noclip", "god", "health_hold", "afk", "fling", "fling_burst",
+						"jump_val", "noclip", "god", "health_hold", "afk",
 					},
 				},
 				{
@@ -135,7 +134,7 @@ return {
 				{ group = "COMBAT", items = { "aim", "aim_fire", "aim_fov", "aim_speed", "aim_los", "aim_hold", "aim_part" } },
 				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
 				{ group = "ESP", items = { "esp_players", "esp_perf", "esp_clear" } },
-				{ group = "MOVE", items = { "speed_val", "fly", "speed", "noclip", "god", "afk", "fling", "fling_burst" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "noclip", "god", "afk" } },
 				{
 					group = "PLAYERS",
 					items = {
@@ -158,7 +157,7 @@ return {
 			title = "PRISON LIFE",
 			rows = {
 				{ group = "ESP", items = { "esp_players", "esp_items", "esp_clear" } },
-				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "god", "afk", "fling", "fling_burst" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "god", "afk" } },
 				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
 				{
 					group = "PLAYERS",
@@ -176,7 +175,7 @@ return {
 			title = "MURDER MYSTERY 2",
 			rows = {
 				{ group = "ESP", items = { "esp_players", "esp_roles", "esp_clear" } },
-				{ group = "MOVE", items = { "speed_val", "fly", "speed", "noclip", "god", "afk", "fling", "fling_burst" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "noclip", "god", "afk" } },
 				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
 				{
 					group = "PLAYERS",
@@ -195,7 +194,7 @@ return {
 			title = "THE RAKE",
 			rows = {
 				{ group = "ESP", items = { "esp_entities", "esp_players", "esp_items", "esp_clear" } },
-				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "god", "afk", "fling", "fling_burst" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "god", "afk" } },
 				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
 				{
 					group = "PLAYERS",
@@ -214,7 +213,7 @@ return {
 			title = "BROOKHAVEN",
 			rows = {
 				{ group = "ESP", items = { "esp_players", "esp_entities", "esp_items", "esp_clear" } },
-				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "invis", "god", "afk", "fling", "fling_burst" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "invis", "god", "afk" } },
 				{
 					group = "TELEPORT",
 					items = {
@@ -235,7 +234,7 @@ return {
 			rows = {
 				{ group = "AIM", items = { "aim", "aim_part", "aim_fov", "aim_speed", "aim_los", "aim_hold", "aim_fire", "dh_autoshoot" } },
 				{ group = "HITBOX", items = { "dh_hitbox", "dh_hit_size" } },
-				{ group = "MOVE", items = { "fly", "fly_speed", "dh_speed", "dh_speed_val", "jump_val", "noclip", "invis", "fling", "fling_burst" } },
+				{ group = "MOVE", items = { "fly", "fly_speed", "dh_speed", "dh_speed_val", "jump_val", "noclip", "invis" } },
 				{ group = "ESP", items = { "esp_players", "esp_entities", "esp_clear", "esp_perf" } },
 				{
 					group = "TELEPORT",
@@ -258,7 +257,7 @@ return {
 					group = "MOVEMENT",
 					items = {
 						"fly", "fly_speed", "flight_access", "speed_val", "speed",
-						"jump_val", "noclip", "god", "health_hold", "afk", "fling", "fling_burst",
+						"jump_val", "noclip", "god", "health_hold", "afk",
 					},
 				},
 				{ group = "VISION", items = { "esp_players", "fullbright", "no_shadows", "drunk", "esp_clear" } },
@@ -284,7 +283,7 @@ return {
 		["134649509355224"] = {
 			title = "SNIPE FOR ANIMALS",
 			rows = {
-				{ group = "MOVE", items = { "fly", "speed", "noclip", "god", "afk", "fling", "fling_burst" } },
+				{ group = "MOVE", items = { "fly", "speed", "noclip", "god", "afk" } },
 				{ group = "ESP", items = { "esp_animals", "esp_players", "esp_clear" } },
 				{
 					group = "TELEPORT",
@@ -306,7 +305,7 @@ return {
 					group = "MOVEMENT",
 					items = {
 						"fly", "fly_speed", "speed_val", "speed",
-						"jump_val", "noclip", "god", "health_hold", "afk", "fling", "fling_burst",
+						"jump_val", "noclip", "god", "health_hold", "afk",
 					},
 				},
 				{ group = "VISION", items = { "esp_players", "esp_mobs", "esp_bags", "fullbright", "esp_clear" } },
