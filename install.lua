@@ -172,19 +172,35 @@ if type(chunk) ~= "function" then
 	return
 end
 
--- replacement is proven to compile. now, and only now, retire the old one.
-if not rolled_back then
-	if not pcall(writefile, "panel.lua", panel_src) then
-		notify("could not save the new build -- loading it from memory")
+-- retire the old instance, then wait until it has actually let go. building a
+-- new panel into a half-retired one is what produced "it loaded but nothing
+-- appeared": the dying generation's cleanup destroyed the new gui on its way
+-- out. waiting for the gui to be gone and the loaded flag to drop costs a few
+-- frames and removes the race entirely.
+if getgenv and type(getgenv().anon_panel_do) == "function" then
+	pcall(getgenv().anon_panel_do, "unload")
+	local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui")
+	local deadline = os.clock() + 3
+	while os.clock() < deadline do
+		task.wait(0.05)
+		local gui_gone = not (pg and pg:FindFirstChild("AnonPanel"))
+		if getgenv().anon_panel_loaded ~= true and gui_gone then
+			break
+		end
 	end
 end
 
-if getgenv and type(getgenv().anon_panel_do) == "function" then
-	pcall(getgenv().anon_panel_do, "unload")
-	task.wait(0.2)
-end
-
 local ok, run_err = pcall(chunk)
+
+-- a run that returns without setting the loaded flag is a panel that built
+-- nothing. clean the slate and build once more rather than leaving a dead gui.
+if ok and getgenv and getgenv().anon_panel_loaded ~= true then
+	if type(getgenv().anon_panel_do) == "function" then
+		pcall(getgenv().anon_panel_do, "unload")
+	end
+	task.wait(0.4)
+	ok = pcall(chunk)
+end
 
 -- compiled but blew up while building: put the previous build back rather than
 -- leaving a half-built gui or none at all.
