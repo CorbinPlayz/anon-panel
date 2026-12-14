@@ -1112,15 +1112,217 @@ task.spawn(function()
 end)
 
 -- =========================================================================
+-- combat whitelist: names or user ids the aimbot never picks up. seeded from
+-- the config once, then anon_whitelist.txt is the source of truth so adds and
+-- removes made in-game survive reloads.
+-- =========================================================================
+local WL
+do
+	local FILE = "anon_whitelist.txt"
+	local names, ids = {}, {}
+
+	local function clean(s)
+		return (string.lower(tostring(s or "")):gsub("^%s+", ""):gsub("%s+$", ""))
+	end
+
+	local function has(plr)
+		if type(plr) ~= "table" or not plr.Name then
+			return false
+		end
+		if plr.UserId and ids[plr.UserId] then
+			return true
+		end
+		return names[clean(plr.Name)] == true
+	end
+
+	local function has_name(s)
+		local k = clean(s)
+		if #k > 0 and names[k] then
+			return true
+		end
+		local num = tonumber(s)
+		return num ~= nil and ids[num] == true
+	end
+
+	local function count()
+		local n = 0
+		for _ in pairs(names) do
+			n += 1
+		end
+		for _ in pairs(ids) do
+			n += 1
+		end
+		return n
+	end
+
+	local function save()
+		if type(writefile) ~= "function" then
+			return
+		end
+		local lines = {}
+		for n in pairs(names) do
+			lines[#lines + 1] = n
+		end
+		for id in pairs(ids) do
+			lines[#lines + 1] = "id:" .. tostring(id)
+		end
+		table.sort(lines)
+		pcall(writefile, FILE, table.concat(lines, "\n"))
+	end
+
+	local function add(v)
+		if type(v) == "table" then
+			if v.UserId then
+				ids[v.UserId] = true
+			elseif v.Name then
+				names[clean(v.Name)] = true
+			else
+				return false
+			end
+		elseif type(v) == "number" then
+			ids[v] = true
+		elseif type(v) == "string" and #v > 0 then
+			local num = tonumber(v)
+			if num then
+				ids[num] = true
+			else
+				names[clean(v)] = true
+			end
+		else
+			return false
+		end
+		save()
+		return true
+	end
+
+	local function remove(v)
+		if type(v) == "table" then
+			local hit = false
+			if v.UserId and ids[v.UserId] then
+				ids[v.UserId] = nil
+				hit = true
+			end
+			if v.Name and names[clean(v.Name)] then
+				names[clean(v.Name)] = nil
+				hit = true
+			end
+			if hit then
+				save()
+			end
+			return hit
+		end
+		if type(v) == "string" and not tonumber(v) then
+			local k = clean(v)
+			if names[k] then
+				names[k] = nil
+				save()
+				return true
+			end
+			return false
+		end
+		local id = tonumber(v)
+		if id and ids[id] then
+			ids[id] = nil
+			save()
+			return true
+		end
+		return false
+	end
+
+	local function clear()
+		names, ids = {}, {}
+		save()
+	end
+
+	local function list()
+		local out = {}
+		for n in pairs(names) do
+			out[#out + 1] = n
+		end
+		for id in pairs(ids) do
+			out[#out + 1] = "id:" .. tostring(id)
+		end
+		table.sort(out)
+		return out
+	end
+
+	local function load()
+		if type(isfile) ~= "function" or type(readfile) ~= "function" then
+			return false
+		end
+		local ok, raw = pcall(function()
+			if isfile(FILE) then
+				return readfile(FILE)
+			end
+			return nil
+		end)
+		if not ok or type(raw) ~= "string" then
+			return false
+		end
+		names, ids = {}, {}
+		for line in string.gmatch(raw, "[^\r\n]+") do
+			local id = string.match(line, "^id:(%d+)$")
+			if id then
+				ids[tonumber(id)] = true
+			else
+				local n = clean(line)
+				if #n > 0 then
+					names[n] = true
+				end
+			end
+		end
+		return true
+	end
+
+	-- seed from a config list without paying a save per entry, and without
+	-- burning main-chunk registers on the loop
+	local function seed(list)
+		if type(list) ~= "table" then
+			return 0
+		end
+		local n = 0
+		for _, v in ipairs(list) do
+			if type(v) == "number" then
+				ids[v] = true
+				n += 1
+			elseif type(v) == "string" and #v > 0 then
+				local num = tonumber(v)
+				if num then
+					ids[num] = true
+				else
+					names[clean(v)] = true
+				end
+				n += 1
+			end
+		end
+		if n > 0 then
+			save()
+		end
+		return n
+	end
+
+	WL = {
+		has = has,
+		has_name = has_name,
+		add = add,
+		remove = remove,
+		clear = clear,
+		list = list,
+		count = count,
+		save = save,
+		load = load,
+		seed = seed,
+		file = FILE,
+	}
+end
+
+-- =========================================================================
 -- aimbot: camera-only, no hooks, no remotes touched
 -- =========================================================================
 local aim_at = nil
 local aim_at_time = 0
 local aim_locked = nil
 local last_click = 0
-
--- generation guard: a reloaded panel must retire every older loop in this VM
-local GEN_UNUSED = GEN
 
 -- one-time click gate. any stale panel instance that survived a reload can no
 -- longer click, because the global is now armed only around our own call.
@@ -1180,6 +1382,9 @@ local function aim_part_of(character)
 end
 
 local function aim_candidate(plr, cam, center)
+	if WL.has(plr) then
+		return nil
+	end
 	local char = plr.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local part = aim_part_of(char)
@@ -2056,6 +2261,33 @@ local ACTIONS = {
 			esp_clear()
 		end,
 	},
+	wl_allies = {
+		label = "Whitelist allies (Team)",
+		kind = "action",
+		run = function()
+			local my = lp:GetAttribute("Team")
+			if my == nil then
+				note("no team attribute in this game")
+				return
+			end
+			local n = 0
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr ~= lp and plr:GetAttribute("Team") == my and not WL.has(plr) then
+					WL.add(plr)
+					n += 1
+				end
+			end
+			note("whitelisted " .. tostring(n) .. " allies")
+		end,
+	},
+	wl_clear = {
+		label = "Clear whitelist",
+		kind = "action",
+		run = function()
+			WL.clear()
+			note("whitelist cleared")
+		end,
+	},
 	aim = {
 		label = "Aimbot",
 		kind = "toggle",
@@ -2754,6 +2986,20 @@ local function section_from(cfg)
 		end
 		sec.ui = copy
 	end
+	-- combat whitelist: top-level entries first, then the section's own. kept on
+	-- `wl` (not `sec.whitelist`) so repeated section_from calls do not stack.
+	local merged = {}
+	if type(cfg.whitelist) == "table" then
+		for _, v in ipairs(cfg.whitelist) do
+			merged[#merged + 1] = v
+		end
+	end
+	if type(sec.whitelist) == "table" then
+		for _, v in ipairs(sec.whitelist) do
+			merged[#merged + 1] = v
+		end
+	end
+	sec.wl = merged
 	return sec
 end
 
@@ -2865,6 +3111,19 @@ local function player_target_children(plr)
 	local p = plr
 	return {
 		{
+			label = WL.has(p) and "Whitelisted -- click to remove" or "Add to combat whitelist",
+			kind = "action",
+			fn = function()
+				if WL.has(p) then
+					WL.remove(p)
+					note("whitelist -" .. p.Name)
+				else
+					WL.add(p)
+					note("whitelist +" .. p.Name)
+				end
+			end,
+		},
+		{
 			label = "Go to",
 			kind = "action",
 			fn = function()
@@ -2914,6 +3173,36 @@ local function players_targets()
 	return out
 end
 
+-- live roster for the whitelist: every user in the server, tap to add or drop.
+-- a name that starts with "x" is on the list; "+" adds.
+local function players_whitelist()
+	local out = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= lp then
+			local p = plr
+			local on = WL.has(p)
+			out[#out + 1] = {
+				label = (on and "x  " or "+  ") .. p.Name,
+				key = "wl_" .. tostring(p.UserId),
+				kind = "action",
+				fn = function()
+					if WL.has(p) then
+						WL.remove(p)
+						note("whitelist -" .. p.Name)
+					else
+						WL.add(p)
+						note("whitelist +" .. p.Name)
+					end
+				end,
+			}
+		end
+	end
+	if #out == 0 then
+		out[1] = { label = "(nobody else here)", kind = "action", fn = function() end }
+	end
+	return out
+end
+
 -- =========================================================================
 -- build nodes from config
 -- =========================================================================
@@ -2949,6 +3238,8 @@ local function build_nodes(list)
 					kids = zone_children
 				elseif item.source == "players_targets" then
 					kids = players_targets
+				elseif item.source == "players_whitelist" then
+					kids = players_whitelist
 				else
 					kids = build_nodes(item.items)
 				end
@@ -4272,8 +4563,20 @@ if getgenv then
 			fly_want = S.fly_want,
 			cursor = S.cursor,
 			perf = S.esp_perf,
+			wl = WL.count(),
 		}
 	end
+
+	getgenv().anon_wl = {
+		add = WL.add,
+		remove = WL.remove,
+		clear = WL.clear,
+		list = WL.list,
+		count = WL.count,
+		has = WL.has_name,
+		check = WL.has,
+		file = WL.file,
+	}
 
 	getgenv().anon_panel_do = function(id)
 		local act = ACTIONS[id]
@@ -4399,6 +4702,15 @@ do
 end
 
 local function apply_section(sec)
+	-- whitelist: once anon_whitelist.txt exists it is the source of truth, so an
+	-- in-game add or remove is not undone by the config. the config list only
+	-- seeds a fresh workspace.
+	if not WL.booted then
+		WL.booted = true
+		if not WL.load() then
+			WL.seed(sec.wl)
+		end
+	end
 	apply_look(sec)
 	if type(sec.fly_key) == "string" then
 		local ok, code = pcall(function()
@@ -4682,7 +4994,8 @@ end)
 -- press that never delivered an end left `dragging` set and the next mouse move
 -- teleported the panel onto the cursor. now it measures from GetMouseLocation,
 -- bails the moment the button is not actually held, and clamps to the viewport.
-local dragging, drag_start, start_pos, drag_armed
+-- one table instead of four locals: the chunk is at the 200-register ceiling
+local drag = {}
 
 -- handing focus back to the game: a focused search box swallows WASD and the
 -- panel key, which reads as "stuck". this is the way out of every hide path.
@@ -4692,7 +5005,7 @@ cur.release = function()
 			searchBox:ReleaseFocus()
 		end
 	end)
-	dragging = false
+	drag.on = false
 	dragging_slider = nil
 	pcall(cur.restore)
 end
@@ -4706,34 +5019,34 @@ header.InputBegan:Connect(function(input)
 	if UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then
 		return
 	end
-	dragging = true
-	drag_armed = false
-	drag_start = UIS:GetMouseLocation()
-	start_pos = frame.Position
+	drag.on = true
+	drag.armed = false
+	drag.start = UIS:GetMouseLocation()
+	drag.pos = frame.Position
 end)
 
 UIS.InputChanged:Connect(function(input)
-	if dragging then
+	if drag.on then
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
 		if not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-			dragging = false
+			drag.on = false
 			return
 		end
-		local delta = UIS:GetMouseLocation() - drag_start
-		if not drag_armed then
+		local delta = UIS:GetMouseLocation() - drag.start
+		if not drag.armed then
 			-- a click in a menu is not a drag; require real travel first
 			if delta.Magnitude < 6 then
 				return
 			end
-			drag_armed = true
+			drag.armed = true
 		end
 		local cam = workspace.CurrentCamera
 		local vx = cam and cam.ViewportSize.X or 1280
 		local vy = cam and cam.ViewportSize.Y or 720
-		local nx = math.clamp(start_pos.X.Offset + delta.X, 0, math.max(0, vx - UI.width))
-		local ny = math.clamp(start_pos.Y.Offset + delta.Y, 0, math.max(0, vy - 60))
+		local nx = math.clamp(drag.pos.X.Offset + delta.X, 0, math.max(0, vx - UI.width))
+		local ny = math.clamp(drag.pos.Y.Offset + delta.Y, 0, math.max(0, vy - 60))
 		frame.Position = UDim2.fromOffset(nx, ny)
 		shadow.Position = UDim2.fromOffset(nx - 10, ny - 8)
 		UI.x, UI.y = nx, ny
@@ -4752,10 +5065,10 @@ end)
 
 UIS.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		if dragging then
+		if drag.on then
 			save_state()
 		end
-		dragging = false
+		drag.on = false
 		if dragging_slider then
 			dragging_slider = nil
 			save_state()

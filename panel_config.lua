@@ -7,6 +7,9 @@
 --   fly_key        hotkey that toggles fly anywhere, panel closed, mouse locked
 --   esp_perf       per-section: true starts player ESP in head-only mode (no
 --                  bone rig, just the head ring + name). toggle row flips it.
+--   whitelist      top-level list of names or numeric user ids the aimbot
+--                  never targets. seeds anon_whitelist.txt once; after that
+--                  the file wins, so in-game adds/removes stick.
 --   cursor         per-game, inside a games[...] section: true = Insert hands
 --                  the mouse back in that game. off unless a game asks for it.
 --   theme          accent / accent2 / bg / card / text / dim, hex strings
@@ -40,6 +43,7 @@ local GENERIC = {
 			},
 		},
 		{ group = "VISION", items = { "esp_players", "fullbright", "esp_clear" } },
+		{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
 		{
 			group = "PLAYERS",
 			items = {
@@ -58,6 +62,12 @@ return {
 	-- fly hotkey. fires even while the panel is hidden and the game holds the
 	-- cursor. omit or set "" to disable.
 	fly_key = "F5",
+
+	-- combat whitelist: names you never want the aimbot to lock onto, e.g.
+	-- whitelist = { "Friend1", "Friend2" }. numeric user ids work too.
+	-- only used to seed anon_whitelist.txt on first boot; edit the panel or the
+	-- PLAYERS menu afterwards and the file keeps your changes.
+	whitelist = {},
 
 	-- panel look. hex strings, no #. every one of these is optional.
 	theme = {
@@ -122,8 +132,15 @@ return {
 			esp_perf = true,
 			rows = {
 				{ group = "COMBAT", items = { "aim", "aim_fire", "aim_fov", "aim_speed", "aim_los", "aim_hold", "aim_part" } },
+				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
 				{ group = "ESP", items = { "esp_players", "esp_perf", "esp_clear" } },
 				{ group = "MOVE", items = { "speed_val", "fly", "speed", "noclip", "god", "afk" } },
+				{
+					group = "PLAYERS",
+					items = {
+						{ group = "Player", source = "players_targets" },
+					},
+				},
 				{
 					group = "TELEPORT",
 					items = {
