@@ -207,6 +207,26 @@ return {
 			},
 		},
 
+		-- Brookhaven RP: roleplay sandbox. money, houses and admin commands are
+		-- server-owned, so the wins here are movement, sight and teleporting.
+		["4924922222"] = {
+			title = "BROOKHAVEN",
+			rows = {
+				{ group = "ESP", items = { "esp_players", "esp_entities", "esp_items", "esp_clear" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "invis", "god", "afk" } },
+				{
+					group = "TELEPORT",
+					items = {
+						"tp_nearest_player",
+						{ group = "Place", source = "zones" },
+						{ group = "Player", source = "players" },
+					},
+				},
+				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
+				{ group = "SYSTEM", items = { "stop_all", "reload", "unload" } },
+			},
+		},
+
 		-- Ugc / West Corner (social hangout): generic + this place's attributes
 		["82814036384122"] = {
 			title = "UGC",
