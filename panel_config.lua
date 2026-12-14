@@ -152,6 +152,24 @@ return {
 			},
 		},
 
+		-- Prison Life (old, mostly client-side wins)
+		["155615604"] = {
+			title = "PRISON LIFE",
+			rows = {
+				{ group = "ESP", items = { "esp_players", "esp_items", "esp_clear" } },
+				{ group = "MOVE", items = { "speed_val", "fly", "speed", "jump_val", "noclip", "god", "afk" } },
+				{ group = "WHITELIST", items = { { group = "Users in game", source = "players_whitelist" }, "wl_allies", "wl_clear" } },
+				{
+					group = "PLAYERS",
+					items = {
+						{ group = "Player", source = "players" },
+						"tp_nearest_player",
+					},
+				},
+				{ group = "SYSTEM", items = { "stop_all", "reload", "unload" } },
+			},
+		},
+
 		-- Murder Mystery 2: role tags come from the round tools (knife / gun)
 		["142823291"] = {
 			title = "MURDER MYSTERY 2",

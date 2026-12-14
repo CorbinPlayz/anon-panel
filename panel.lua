@@ -85,6 +85,7 @@ local S = {
 	esp_players = false,
 	esp_perf = false,
 	esp_roles = false,
+	esp_items = false,
 	esp_animals = false,
 	aim = false,
 	aim_fire = false,
@@ -664,6 +665,8 @@ end
 -- players get a live bone rig instead of a billboard card: one Drawing line
 -- per Motor6D joint, so what you see is the avatar's own limbs. the name is a
 -- fixed 13px tag above the head and never grows with distance.
+-- WL is bound later; declaring it here lets the rig read the whitelist color.
+local WL
 do
 local has_drawing = (type(Drawing) == "table" and type(Drawing.new) == "function")
 
@@ -757,6 +760,9 @@ end
 -- not use the Teams service, so ally vs enemy is a straight attribute compare.
 local ally_color = Color3.fromRGB(86, 186, 255)
 local enemy_color = Color3.fromRGB(255, 84, 92)
+-- whitelisted players get their own color so a friendly is never mistaken for
+-- a target: soft violet, same everywhere
+local wl_color = Color3.fromRGB(198, 140, 255)
 
 local function team_of(plr)
 	local t = plr:GetAttribute("Team")
@@ -969,6 +975,11 @@ local function skel_tick()
 							color = rc
 						end
 					end
+					-- whitelist outranks both: this is someone not to shoot
+					if WL and WL.has(plr) then
+						color = wl_color
+						tag = "WL"
+					end
 
 					if has_drawing then
 						local thick = math.clamp(2.4 - dist / 2000, 1.2, 2.4)
@@ -1123,6 +1134,24 @@ local function esp_tick()
 		end
 	end
 
+	if S.esp_items then
+		-- loot: prison-life keycards, cash, armor, gun spawns. capped and cheap,
+		-- one card per part, same renderer as the mob cards.
+		local hit = 0
+		for _, d in ipairs(workspace:GetDescendants()) do
+			if hit >= 40 then
+				break
+			end
+			if d:IsA("BasePart") then
+				local n = string.lower(d.Name)
+				if n:find("keycard") or n:find("cash") or n:find("armor") or n:find("taser") or n:find("c4") or (n:find("gun") and not n:find("gunstore")) then
+					hit += 1
+					tag(d, Color3.fromRGB(120, 230, 255), d.Name, math.floor((d.Position - cam_pos).Magnitude) .. "m")
+				end
+			end
+		end
+	end
+
 	if S.esp_animals then
 		local player_chars = {}
 		for _, plr in ipairs(Players:GetPlayers()) do
@@ -1170,7 +1199,6 @@ end)
 -- the config once, then anon_whitelist.txt is the source of truth so adds and
 -- removes made in-game survive reloads.
 -- =========================================================================
-local WL
 do
 	local FILE = "anon_whitelist.txt"
 	local names, ids = {}, {}
@@ -1179,8 +1207,13 @@ do
 		return (string.lower(tostring(s or "")):gsub("^%s+", ""):gsub("%s+$", ""))
 	end
 
+	local function is_player(v)
+		local t = type(v)
+		return (t == "table" or t == "userdata") and v.Name ~= nil and v.UserId ~= nil
+	end
+
 	local function has(plr)
-		if type(plr) ~= "table" or not plr.Name then
+		if not is_player(plr) then
 			return false
 		end
 		if plr.UserId and ids[plr.UserId] then
@@ -1225,14 +1258,8 @@ do
 	end
 
 	local function add(v)
-		if type(v) == "table" then
-			if v.UserId then
-				ids[v.UserId] = true
-			elseif v.Name then
-				names[clean(v.Name)] = true
-			else
-				return false
-			end
+		if is_player(v) then
+			ids[v.UserId] = true
 		elseif type(v) == "number" then
 			ids[v] = true
 		elseif type(v) == "string" and #v > 0 then
@@ -1250,13 +1277,13 @@ do
 	end
 
 	local function remove(v)
-		if type(v) == "table" then
+		if is_player(v) then
 			local hit = false
-			if v.UserId and ids[v.UserId] then
+			if ids[v.UserId] then
 				ids[v.UserId] = nil
 				hit = true
 			end
-			if v.Name and names[clean(v.Name)] then
+			if names[clean(v.Name)] then
 				names[clean(v.Name)] = nil
 				hit = true
 			end
@@ -2315,6 +2342,17 @@ local ACTIONS = {
 			note("role esp " .. tostring(S.esp_roles))
 		end,
 	},
+	esp_items = {
+		label = "Items / loot",
+		kind = "toggle",
+		get = function()
+			return S.esp_items
+		end,
+		set = function()
+			S.esp_items = not S.esp_items
+			note("item esp " .. tostring(S.esp_items))
+		end,
+	},
 	esp_clear = {
 		label = "Clear ESP",
 		kind = "action",
@@ -2323,6 +2361,7 @@ local ACTIONS = {
 			S.esp_bags = false
 			S.esp_players = false
 			S.esp_animals = false
+			S.esp_items = false
 			esp_clear()
 		end,
 	},
